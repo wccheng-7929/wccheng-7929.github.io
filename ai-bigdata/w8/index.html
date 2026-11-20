@@ -30,6 +30,9 @@
   ul.items { list-style: none; margin: 0; padding: 6px 16px 12px; }
   ul.items li { padding: 10px 0; border-bottom: 1px solid var(--soft); }
   ul.items li:last-child { border-bottom: 0; }
+  .limits { font-size: 14px; background: var(--soft); border-radius: 10px; padding: 10px 14px; margin: 12px 0 0; }
+  .limits b { display: block; margin-bottom: 2px; }
+  .limits ul { margin: 0; padding-left: 1.2em; } .limits li { margin: 2px 0; }
   .tag.ai { background:#ece8ff; color:#4b3ea8; }
   .aibox { background: var(--card); border: 1px solid #c9c2ee; border-radius: 12px; margin-top: 16px; padding: 14px 16px; }
   .rv { font-size: 13px; border-radius: 6px; padding: 6px 10px; margin-top: 6px; }
@@ -57,6 +60,7 @@
     <input type="file" id="file" accept=".docx" hidden>
   </div>
   <p class="note">工具只對照規則，不給分數、不評內容好壞。它也會看錯——不同意的項目，在自檢清單寫「不改」和理由就可以。</p>
+  <div class="limits" id="limits" hidden></div>
 
   <div id="out"></div>
 
@@ -66,7 +70,7 @@
 <script type="module">
 import { readDocx } from './docx.js';
 import { check } from './checks.js';
-import { AI_ON, aiCheck } from './ai.js';
+import { AI_ON, aiCheck, aiInfo } from './ai.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -124,8 +128,26 @@ function render(name, res, stay) {
 // AI 那一層：丟檔就自動跑（老師 2026-11-20：學生只知道這是老師的檢查工具，不會去分哪一層）。
 // 規則層的結果先出來，AI 的項目和它對線索的複查十幾秒後補進同一張清單。
 // 失敗或超過次數時要講明「這次沒有 AI 檢查」，不能安靜地只給一半。
+// 使用限制（顯示在第一頁）。info＝{ perHour, until, ended }
+let info = null;
+const zhDate = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${+m[1]} 年 ${+m[2]} 月 ${+m[3]} 日` : ''; };
+function showLimits() {
+  if (!AI_ON || !info) return;
+  const until = zhDate(info.until);
+  $('#limits').hidden = false;
+  $('#limits').innerHTML = `<b>使用限制</b><ul>
+    ${info.ended
+      ? `<li>要讀懂意思才看得出來的那一層檢查（AI）已經在 ${until} 結束。現在丟檔只做規則檢查。</li>`
+      : `<li>同一台電腦的同一個瀏覽器，每小時最多檢查 ${info.perHour} 次，每丟一次檔算一次。超過之後，那一小時內只做規則檢查，要讀懂意思的那一層（AI）不會跑。</li>
+         ${until ? `<li>AI 那一層開放到 ${until}。之後只剩規則檢查。</li>` : ''}`}
+  </ul>`;
+}
+// AI 讀文字就能判斷的線索才送去複查；空行、連結、數量這些它看不到，送了也只是亂猜
+const REVIEWABLE = ['p1-keyword', 'p4-why', 'p4-ghost', 'p6-check-ghost', 'p7-dup'];
+
 function aiBox(res) {
   if (!AI_ON) return '';
+  if (res.ai === 'ended') return `<div class="aibox"><b>只做了規則檢查</b><p class="state">要讀懂意思才看得出來的那一層檢查（AI）已經在 ${zhDate(info && info.until)} 結束，所以上面的清單只有數得出來的部分。</p></div>`;
   if (res.ai === 'running') return '<div class="aibox"><b>還在檢查中…</b><p class="state">上面是先數出來的部分。要讀懂意思才看得出來的部分還在跑，通常十幾秒，最久可能要一分鐘。請不要關掉這一頁，清單等一下會更新。</p></div>';
   if (res.ai === 'done') return `<div class="aibox"><b>檢查完成</b><p class="state">讀意思的那一層另外列了 ${res.items.filter((i) => i.ai).length} 項（標了「AI 判讀」），並複查了 ${res.items.filter((i) => i.review).length} 項線索。AI 每次讀的結果可能不完全一樣，也會看錯——不同意的項目，在自檢清單寫「不改」和理由就可以。</p></div>`;
   return `<div class="aibox" style="border-color:#f0b4bc"><b>這次只做了一半的檢查</b><p class="state" style="color:#8c0a1f">讀意思的那一層這次沒有跑成功：${esc(res.aiMsg || '')}。上面的清單只有數得出來的部分。</p><button id="aigo">再試一次</button></div>`;
@@ -133,15 +155,17 @@ function aiBox(res) {
 async function runAI(name, res) {
   res.items = res.items.filter((i) => !i.ai);
   res.items.forEach((i) => { delete i.review; });
+  if (info && info.ended) { res.ai = 'ended'; render(name, res, true); return; }
   res.ai = 'running'; res.aiMsg = '';
   render(name, res, true);
-  const clues = res.items.filter((i) => i.level === 'B').map((i) => ({ id: i.id, part: i.part, msg: i.msg }));
+  const clues = res.items.filter((i) => i.level === 'B' && REVIEWABLE.some((p) => i.id.startsWith(p))).map((i) => ({ id: i.id, part: i.part, msg: i.msg }));
   const out = await aiCheck(res.facts, clues);
   if (last !== res) return;                       // 中途換了別的檔
   if (out.ok) {
     res.items.forEach((i) => { if (out.reviews[i.id]) i.review = out.reviews[i.id]; });
     res.items.push(...out.items); res.ai = 'done';
-  } else { res.ai = 'failed'; res.aiMsg = out.msg; }
+  } else if (out.ended) { res.ai = 'ended'; if (info) info.ended = true; showLimits(); }
+  else { res.ai = 'failed'; res.aiMsg = out.msg; }
   render(name, res, true);
 }
 
@@ -183,6 +207,7 @@ drop.addEventListener('drop', (e) => run(e.dataTransfer.files[0]));
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
 if (AI_ON) $('#privacy').textContent = '只收 .docx。檔案本身不會上傳。檢查時會把報告的文字（不含第一頁的姓名學號、不含圖片）送給 Anthropic 的 AI（Claude）讀，用來判斷要讀懂意思才看得出來的項目。';
+if (AI_ON) aiInfo().then((v) => { info = v; showLimits(); });
 window.__run = run; // 測試用
 </script>
 </body>

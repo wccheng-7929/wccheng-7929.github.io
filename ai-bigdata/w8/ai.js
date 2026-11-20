@@ -1,6 +1,6 @@
 // AI 判讀那一層：把報告的文字（checks.js 整理好的 facts，不含封面與圖片）送到中間程式，換回項目。
 // 每一種判讀對應《作業規範》第六節的哪一條，寫在 MAP；中間程式只回「哪一種、在哪裡、引哪一句、看到什麼」。
-import { AI_ENDPOINT } from './config.js';
+import { AI_ENDPOINT, AI_PER_HOUR, AI_UNTIL } from './config.js';
 
 export const AI_ON = !!AI_ENDPOINT;
 
@@ -27,6 +27,15 @@ const WHY = {
   error: '中間程式出錯了，請過一兩分鐘再試',
 };
 
+// 現在的使用限制：{ perHour, until, ended }。問得到中間程式就用它回的，問不到用 config.js 的。
+export async function aiInfo() {
+  const fallback = { perHour: AI_PER_HOUR, until: AI_UNTIL, ended: Date.now() > Date.parse(`${AI_UNTIL}T23:59:59+08:00`) };
+  try {
+    const out = await (await fetch(AI_ENDPOINT, { method: 'GET' })).json();
+    return out && out.ok ? { perHour: out.perHour, until: out.until, ended: !!out.ended } : fallback;
+  } catch { return fallback; }
+}
+
 function clientId() {
   try {
     let id = localStorage.getItem('selfcheck-client');
@@ -44,6 +53,7 @@ export async function aiCheck(facts, clues = []) {
   } catch { return { ok: false, msg: '連不到中間程式（網路斷了，或這個網路擋掉了）' }; }
   let out;
   try { out = JSON.parse((await res.text()).trim()); } catch { return { ok: false, msg: '中間程式回的內容讀不懂，請再試一次' }; }
+  if (!out.ok && out.reason === 'ended') return { ok: false, ended: true, msg: '' };
   if (!out.ok) return { ok: false, msg: (out.reason === 'quota' && out.msg) || WHY[out.reason] || '沒有成功，請再試一次' };
   const items = (out.items || []).filter((it) => MAP[it.check]).map((it, i) => {
     const [part, level, rule] = MAP[it.check];

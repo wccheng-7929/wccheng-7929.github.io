@@ -14,3 +14,8 @@ try {
 } catch { /* 不在瀏覽器裡（測試） */ }
 
 export const AI_ENDPOINT = dev || PROD;
+
+// 第一頁「使用限制」先顯示的數字。真正的數字在中間程式的設定（worker/wrangler.toml），
+// 網頁一打開會去問中間程式、問到就換成它回的；這裡只是問不到時先頂著用的，改設定時記得一起改。
+export const AI_PER_HOUR = 10;
+export const AI_UNTIL = '2026-12-31';
