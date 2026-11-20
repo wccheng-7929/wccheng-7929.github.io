@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>期末報告自檢｜醫檢人工智慧與大數據</title>
+<style>
+  :root { --bg:#fafaf8; --card:#fff; --ink:#1f1f1f; --mute:#6b6b6b; --line:#e2e0da; --red:#c8102e; --amber:#9a6200; --blue:#1d5fa8; --soft:#f3f2ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 16px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--mute); margin: 0 0 20px; }
+  .drop { border: 2px dashed #b9b6ad; border-radius: 12px; background: var(--card); padding: 34px 16px; text-align: center; cursor: pointer; transition: .15s; }
+  .drop.over { border-color: var(--red); background: #fff6f7; }
+  .drop b { font-size: 18px; }
+  .drop small { display:block; color: var(--mute); margin-top: 6px; }
+  .note { font-size: 14px; color: var(--mute); margin: 10px 2px 0; }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 26px 0 6px; }
+  .bar .file { font-weight: 700; word-break: break-all; }
+  button { font: inherit; border: 1px solid var(--ink); background: var(--ink); color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-top: 16px; overflow: hidden; }
+  section > h2 { font-size: 17px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  section > h2 .n { font-weight: 400; color: var(--mute); font-size: 14px; }
+  section > p.lead { margin: 0; padding: 10px 16px 0; color: var(--mute); font-size: 14px; }
+  .A > h2 { border-left: 6px solid var(--red); } .B > h2 { border-left: 6px solid var(--amber); }
+  .N > h2 { border-left: 6px solid var(--blue); } .C > h2 { border-left: 6px solid #999; }
+  .X { border-color: var(--ink); } .X > h2 { border-left: 6px solid var(--ink); background: var(--soft); }
+  ul.items { list-style: none; margin: 0; padding: 6px 16px 12px; }
+  ul.items li { padding: 10px 0; border-bottom: 1px solid var(--soft); }
+  ul.items li:last-child { border-bottom: 0; }
+  .tag.ai { background:#ece8ff; color:#4b3ea8; }
+  .aibox { background: var(--card); border: 1px solid #c9c2ee; border-radius: 12px; margin-top: 16px; padding: 14px 16px; }
+  .rv { font-size: 13px; border-radius: 6px; padding: 6px 10px; margin-top: 6px; }
+  .rv.doubt { background: #fff8e6; border: 1px solid #ecd28a; } .rv.agree { background: #ece8ff; color: #4b3ea8; }
+  .aibox p { margin: 0 0 10px; font-size: 14px; color: var(--mute); }
+  .aibox .state { font-size: 14px; margin: 8px 0 0; }
+  .tag { display:inline-block; font-size: 12px; background: var(--soft); border-radius: 4px; padding: 0 6px; margin-right: 6px; color: var(--mute); white-space: nowrap; }
+  .rule { display:block; font-size: 13px; color: var(--mute); margin-top: 2px; }
+  .eg { font-size: 13px; background: var(--soft); border-radius: 6px; padding: 6px 10px; margin-top: 6px; }
+  .ok { padding: 14px 16px; color: #1b6b3a; }
+  .err { background:#fff3f3; border:1px solid #f0b4bc; color:#8c0a1f; border-radius:10px; padding:14px 16px; margin-top:16px; }
+  .warn { background:#fff8e6; border:1px solid #ecd28a; border-radius:10px; padding:12px 16px; margin-top:16px; font-size:15px; }
+  footer { color: var(--mute); font-size: 13px; margin-top: 28px; }
+  @media (max-width: 520px) { h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>期末報告自檢</h1>
+  <p class="sub">醫檢人工智慧與大數據｜2026 秋　把你的報告丟進來，對照《作業規範》第六節的扣分項。</p>
+
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇 Word 檔">
+    <b>把 Word 檔拖到這裡，或點一下選檔案</b>
+    <small id="privacy">只收 .docx。檔案只在你這台電腦上檢查，不會上傳到任何地方。</small>
+    <input type="file" id="file" accept=".docx" hidden>
+  </div>
+  <p class="note">工具只對照規則，不給分數、不評內容好壞。它也會看錯——不同意的項目，在自檢清單寫「不改」和理由就可以。</p>
+
+  <div id="out"></div>
+
+  <footer>修改時不要按「全部接受」修訂——第 6 部分的追蹤修訂要留著。改完可以再丟一次。</footer>
+</main>
+
+<script type="module">
+import { readDocx } from './docx.js';
+import { check } from './checks.js';
+import { AI_ON, aiCheck } from './ai.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const PART = (p) => (p === 0 ? '格式' : `第 ${p} 部分`);
+
+// 「只有線索」的項目：把規範裡的好壞對照印出來，讓學生自己對
+const EXAMPLES = {
+  'p1-keyword': '規範的例子　✗「抗藥性」　✗「介紹抗藥性的種類」　✓「細菌會透過突變或質體交換獲得抗藥性，所以同一種抗生素用久了會失效」。工具只數得出字數；字數夠但像目錄的句子，請自己對照。',
+  'p4-why': '「比較好」「不錯」不算理由。要寫的是：為什麼這一點要收、或為什麼不收。',
+  'p3-leak': '這一步是讓 AI 獨立想一份，才比得出差別。prompt 裡有你的大綱，它就會照你的寫。',
+  'p3-long': '這一步是讓 AI 獨立想一份，才比得出差別。prompt 裡有你的大綱，它就會照你的寫。',
+};
+// [說明, AI 判讀跑過之後這一條還要不要列]
+const BLIND = [
+  ['第 1 部分是不是你自己寫的', true],
+  ['要點、理由、心得寫得夠長，但有沒有內容', false],
+  ['三張圖符不符合題目', true],
+  ['對話連結打不打得開、裡面是不是這份報告的對話（請自己用無痕視窗開開看）', true],
+  ['第 5 部分貼的是不是 AI 的原文', true],
+  ['修訂的類別標得對不對；AI 加的料你有沒有全部找出來', false],
+  ['查核紀錄的來源你是不是真的去查了', true],
+  ['AI 判讀沒有列出來的地方，不代表沒問題——它只看幾種情況，而且會看漏', null],
+];
+
+let last = null;
+
+function render(name, res, stay) {
+  const by = (lv) => res.items.filter((i) => i.level === lv);
+  const li = (i) => {
+    const eg = EXAMPLES[i.id.replace(/-\d+$/, '')];
+    return `<li><span class="tag">${PART(i.part)}</span>${i.ai ? '<span class="tag ai">AI 判讀</span>' : ''}${esc(i.msg)}<span class="rule">對應：${esc(i.rule)}</span>${eg ? `<div class="eg">${esc(eg)}</div>` : ''}${i.review ? `<div class="rv ${i.review.verdict}"><b>AI 複查：${i.review.verdict === 'doubt' ? '這一項可能是誤報' : '看法相同'}</b>　${esc(i.review.why)}</div>` : ''}</li>`;
+  };
+  const X = by('X'), A = by('A'), B = by('B'), N = by('N');
+  const sec = (cls, title, lead, list) => `<section class="${cls}"><h2>${title}<span class="n">${list.length} 項</span></h2>${lead ? `<p class="lead">${lead}</p>` : ''}${list.length ? `<ul class="items">${list.map(li).join('')}</ul>` : '<div class="ok">這一區沒有項目。</div>'}</section>`;
+  const few = res.found.filter((k) => /^[1-7]$/.test(k)).length;
+  $('#out').innerHTML = `
+    <div class="bar"><span class="file">${esc(name)}</span>
+      <button id="copy" ${X.length + A.length + B.length ? '' : 'disabled style="opacity:.4"'}>複製清單（貼進自檢清單第一欄）</button>
+      <button class="ghost" id="again">換一個檔</button><span id="copied" class="note" style="margin:0"></span></div>
+    ${few < 4 ? `<div class="warn">這份檔只找到 ${few} 個部分的標題。如果你不是用《期末報告模板_2026.docx》寫的，或把「第 1 部分：內容大綱」這類標題改掉了，工具會讀不到內容，下面的結果不準。</div>` : ''}
+    ${X.length ? sec('X', '先處理：工具讀不到的地方', '工具靠模板原本的標題、欄位名稱和表格找東西。下面這幾個地方找不到，所以讀不到內容——這不是判你沒交。把它改回模板的樣子，再丟一次。', X) : ''}
+    ${sec('A', '一、查得出來的', '工具在檔案裡數得到、找得到的事實。', A)}
+    ${sec('B', '二、請你自己確認的', '工具只看得到線索，判斷要你自己做。', B)}
+    ${X.length + A.length + B.length ? '' : '<div class="warn">工具沒有列出任何項目。自檢清單第一列請寫「工具沒有列出任何項目」，一樣要上傳。</div>'}
+    ${N.length ? sec('N', '提醒', '規範有寫、但不在扣分表裡。不用填進自檢清單。', N) : ''}
+    ${aiBox(res)}
+    <section class="C"><h2>工具看不到的<span class="n">請自己檢查</span></h2><ul class="items">${BLIND.filter(([, keep]) => (res.ai === 'done' ? keep !== false : keep !== null)).map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+  const go = $('#aigo');
+  if (go) go.onclick = () => runAI(name, res);
+  $('#again').onclick = () => $('#file').click();
+  $('#copy').onclick = () => copyList([...X, ...A, ...B]);
+  if (!stay) window.scrollTo({ top: $('#out').offsetTop - 10, behavior: 'smooth' });
+}
+
+// AI 那一層：丟檔就自動跑（老師 2026-11-20：學生只知道這是老師的檢查工具，不會去分哪一層）。
+// 規則層的結果先出來，AI 的項目和它對線索的複查十幾秒後補進同一張清單。
+// 失敗或超過次數時要講明「這次沒有 AI 檢查」，不能安靜地只給一半。
+function aiBox(res) {
+  if (!AI_ON) return '';
+  if (res.ai === 'running') return '<div class="aibox"><b>還在檢查中…</b><p class="state">上面是先數出來的部分。要讀懂意思才看得出來的部分還在跑，通常十幾秒，最久可能要一分鐘。請不要關掉這一頁，清單等一下會更新。</p></div>';
+  if (res.ai === 'done') return `<div class="aibox"><b>檢查完成</b><p class="state">讀意思的那一層另外列了 ${res.items.filter((i) => i.ai).length} 項（標了「AI 判讀」），並複查了 ${res.items.filter((i) => i.review).length} 項線索。AI 每次讀的結果可能不完全一樣，也會看錯——不同意的項目，在自檢清單寫「不改」和理由就可以。</p></div>`;
+  return `<div class="aibox" style="border-color:#f0b4bc"><b>這次只做了一半的檢查</b><p class="state" style="color:#8c0a1f">讀意思的那一層這次沒有跑成功：${esc(res.aiMsg || '')}。上面的清單只有數得出來的部分。</p><button id="aigo">再試一次</button></div>`;
+}
+async function runAI(name, res) {
+  res.items = res.items.filter((i) => !i.ai);
+  res.items.forEach((i) => { delete i.review; });
+  res.ai = 'running'; res.aiMsg = '';
+  render(name, res, true);
+  const clues = res.items.filter((i) => i.level === 'B').map((i) => ({ id: i.id, part: i.part, msg: i.msg }));
+  const out = await aiCheck(res.facts, clues);
+  if (last !== res) return;                       // 中途換了別的檔
+  if (out.ok) {
+    res.items.forEach((i) => { if (out.reviews[i.id]) i.review = out.reviews[i.id]; });
+    res.items.push(...out.items); res.ai = 'done';
+  } else { res.ai = 'failed'; res.aiMsg = out.msg; }
+  render(name, res, true);
+}
+
+async function copyList(list) {
+  const rows = list.map((i) => `${PART(i.part)}：${i.msg}${i.review && i.review.verdict === 'doubt' ? `（AI 複查：可能是誤報——${i.review.why}）` : ''}`);
+  const html = '<table>' + rows.map((r) => `<tr><td>${esc(r)}</td><td></td><td></td></tr>`).join('') + '</table>';
+  const text = rows.join('\n');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+  } catch { try { await navigator.clipboard.writeText(text); } catch { $('#copied').textContent = '複製失敗，請手動選取文字'; return; } }
+  $('#copied').textContent = `已複製 ${rows.length} 項`;
+}
+
+async function run(f) {
+  if (!f) return;
+  $('#out').innerHTML = '<p class="note">檢查中…</p>';
+  if (!/\.docx$/i.test(f.name)) {
+    $('#out').innerHTML = `<div class="err"><b>「${esc(f.name)}」不是 Word 檔（.docx）。</b><br>規範要求交 Word 檔；交 PDF 或其他格式，「格式與繳交」會扣分，工具也沒辦法檢查。${/\.doc$/i.test(f.name) ? '<br>舊版 .doc 請在 Word 裡另存成 .docx。' : ''}</div>`;
+    return;
+  }
+  try {
+    const doc = await readDocx(await f.arrayBuffer());
+    last = check(doc, f.name);
+    render(f.name, last);
+    if (AI_ON) runAI(f.name, last);
+  } catch (e) {
+    console.error(e);
+    $('#out').innerHTML = `<div class="err"><b>這個檔案打不開。</b><br>${e.message === 'NOT_ZIP' || e.message === 'NOT_DOCX' ? '它的副檔名是 .docx，但內容不是 Word 檔。請用 Word 打開後「另存新檔」成 .docx 再試一次。' : '工具讀這份檔時出錯了。請把這個情況告訴老師：' + esc(e.message)}</div>`;
+  }
+}
+
+const drop = $('#drop'), file = $('#file');
+drop.onclick = () => file.click();
+drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } };
+file.onchange = () => { run(file.files[0]); file.value = ''; };
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => run(e.dataTransfer.files[0]));
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+if (AI_ON) $('#privacy').textContent = '只收 .docx。檔案本身不會上傳。檢查時會把報告的文字（不含第一頁的姓名學號、不含圖片）送給 Anthropic 的 AI（Claude）讀，用來判斷要讀懂意思才看得出來的項目。';
+window.__run = run; // 測試用
+</script>
+</body>
+</html>
