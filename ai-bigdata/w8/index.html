@@ -143,7 +143,8 @@ function showLimits() {
   </ul>`;
 }
 // AI 讀文字就能判斷的線索才送去複查；空行、連結、數量這些它看不到，送了也只是亂猜
-const REVIEWABLE = ['p1-keyword', 'p4-why', 'p4-ghost', 'p6-check-ghost', 'p7-dup'];
+// 12-20 加四項：24 份真實檔的實測裡，AI 複查對這幾項有幫助（一格放了兩篇文章、大綱其實貼在完成條件裡…）
+const REVIEWABLE = ['p1-keyword', 'p1-bullets', 'p3-leak', 'p4-why', 'p4-ghost', 'p5-size', 'p5-nooutline', 'p6-check-ghost', 'p7-dup'];
 
 function aiBox(res) {
   if (!AI_ON) return '';
@@ -163,7 +164,10 @@ async function runAI(name, res) {
   if (last !== res) return;                       // 中途換了別的檔
   if (out.ok) {
     res.items.forEach((i) => { if (out.reviews[i.id]) i.review = out.reviews[i.id]; });
-    res.items.push(...out.items); res.ai = 'done';
+    // AI 列的和規則層已經列的是同一件事，就不重複列（12-20 從真網址丟真實檔：「加料沒寫理由」「整篇貼上沒有改」各被列了兩次）
+    const SAME = { extra_no_reason: ['p6-extra'], revision_cosmetic: ['p6-track', 'p6-trivial', 'p6-bulk'] };
+    const listed = (p) => res.items.some((i) => !i.ai && i.id.startsWith(p));
+    res.items.push(...out.items.filter((a) => !(SAME[a.id.replace(/^ai-/, '').replace(/-\d+$/, '')] || []).some(listed))); res.ai = 'done';
   } else if (out.ended) { res.ai = 'ended'; if (info) info.ended = true; showLimits(); }
   else { res.ai = 'failed'; res.aiMsg = out.msg; }
   render(name, res, true);
