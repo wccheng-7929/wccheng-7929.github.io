@@ -108,7 +108,7 @@ function render(name, res, stay) {
   const few = res.found.filter((k) => /^[1-7]$/.test(k)).length;
   $('#out').innerHTML = `
     <div class="bar"><span class="file">${esc(name)}</span>
-      <button id="copy" ${X.length + A.length + B.length ? '' : 'disabled style="opacity:.4"'}>複製清單（貼進自檢清單第一欄）</button>
+      <button id="copy" ${X.length + A.length + B.length ? '' : 'disabled style="opacity:.4"'}>複製清單（貼在自檢清單表格的正下方）</button>
       <button class="ghost" id="again">換一個檔</button><span id="copied" class="note" style="margin:0"></span></div>
     ${few < 4 ? `<div class="warn">這份檔只找到 ${few} 個部分的標題。如果你不是用《期末報告模板_2026.docx》寫的，或把「第 1 部分：內容大綱」這類標題改掉了，工具會讀不到內容，下面的結果不準。</div>` : ''}
     ${X.length ? sec('X', '先處理：工具讀不到的地方', '工具靠模板原本的標題、欄位名稱和表格找東西。下面這幾個地方找不到，所以讀不到內容——這不是判你沒交。把它改回模板的樣子，再丟一次。', X) : ''}
@@ -175,12 +175,19 @@ async function runAI(name, res) {
 
 async function copyList(list) {
   const rows = list.map((i) => `${PART(i.part)}：${i.msg}${i.review && i.review.verdict === 'doubt' ? `（AI 複查：可能是誤報——${i.review.why}）` : ''}`);
-  const html = '<table>' + rows.map((r) => `<tr><td>${esc(r)}</td><td></td><td></td></tr>`).join('') + '</table>';
+  // 貼進 Word 的做法（2026-12-21 用 Mac 版 Word、《期末報告模板》的複本實測三種）：
+  //   · 游標點在表格的格子裡再貼 → Word 會把整張清單塞進那一格（表格裡再包一張表格），不能一項一列填。不管給不給欄寬都一樣。
+  //   · 游標點在表格「正下方那一行空白」再貼 → 清單接在表格後面，一項一列，三欄和模板對齊。← 要學生這樣貼
+  // 所以欄寬用絕對值，跟模板自檢清單那張表一模一樣（3400／1300／4938 twips ＝ 170／65／246.9 pt；格線、留白、字體也照模板）。
+  // 12-20 兩版寫的「每項一列」「照模板比例 34／20／46」都是錯的（那時看到的其實是包在格子裡的表格）。
+  const W = [[170, 227], [65, 87], [246.9, 329]];   // [pt, px]
+  const td = (k, t) => `<td width="${W[k][1]}" style="width:${W[k][0]}pt;border:1px solid #BFBFBF;padding:4pt 5pt;vertical-align:top;font-family:'Microsoft JhengHei','微軟正黑體',sans-serif;font-size:10pt">${t}</td>`;
+  const html = '<table border="1" cellspacing="0" cellpadding="0" width="643" style="border-collapse:collapse;width:481.9pt">' + rows.map((r) => `<tr>${td(0, esc(r))}${td(1, '')}${td(2, '')}</tr>`).join('') + '</table>';
   const text = rows.join('\n');
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
   } catch { try { await navigator.clipboard.writeText(text); } catch { $('#copied').textContent = '複製失敗，請手動選取文字'; return; } }
-  $('#copied').textContent = `已複製 ${rows.length} 項`;
+  $('#copied').textContent = `已複製 ${rows.length} 項。在 Word 裡，把游標點在「第 8 週自檢清單」表格正下方那一行空白，再貼上——不要點在表格的格子裡（點在格子裡，整張清單會擠進同一格）`;
 }
 
 async function run(f) {
