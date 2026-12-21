@@ -209,8 +209,11 @@ async function copyList(list) {
   // 12-20 兩版寫的「每項一列」「照模板比例 34／20／46」都是錯的（那時看到的其實是包在格子裡的表格）。
   const W = [[170, 227], [65, 87], [246.9, 329]];   // [pt, px]
   const td = (k, t) => `<td width="${W[k][1]}" style="width:${W[k][0]}pt;border:1px solid #BFBFBF;padding:4pt 5pt;vertical-align:top;font-family:'Microsoft JhengHei','微軟正黑體',sans-serif;font-size:10pt">${t}</td>`;
-  const html = '<table border="1" cellspacing="0" cellpadding="0" width="643" style="border-collapse:collapse;width:481.9pt">' + rows.map((r) => `<tr>${td(0, esc(r))}${td(1, '')}${td(2, '')}</tr>`).join('') + '</table>';
-  const text = rows.join('\n');
+  // 表頭照模板（老師 12-21 晚：貼回去要有欄名，學生才知道每一欄填什麼）
+  const th = (k, t) => `<td width="${W[k][1]}" style="width:${W[k][0]}pt;border:1px solid #BFBFBF;padding:4pt 5pt;vertical-align:top;background:#1F1F1F;color:#FFFFFF;font-weight:bold;font-family:'Microsoft JhengHei','微軟正黑體',sans-serif;font-size:10pt">${t}</td>`;
+  const head = `<tr>${th(0, '工具列出的項目')}${th(1, '改 / 不改')}${th(2, '怎麼改，或為什麼不改')}</tr>`;
+  const html = '<table border="1" cellspacing="0" cellpadding="0" width="643" style="border-collapse:collapse;width:481.9pt">' + head + rows.map((r) => `<tr>${td(0, esc(r))}${td(1, '')}${td(2, '')}</tr>`).join('') + '</table>';
+  const text = ['工具列出的項目\t改 / 不改\t怎麼改，或為什麼不改', ...rows].join('\n');
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
   } catch { try { await navigator.clipboard.writeText(text); } catch { $('#copied').textContent = '複製失敗，請手動選取文字'; return; } }
