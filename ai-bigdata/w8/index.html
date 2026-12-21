@@ -41,6 +41,14 @@
   .legend b { color: var(--ink); }
   .tag.bad { background: #fde8eb; color: #8c0a1f; } .tag.chk { background: #fff1d6; color: #7a4d00; } .tag.x { background: var(--ink); color: #fff; } .tag.tip { background: #e6eef8; color: var(--blue); }
   .sum > h2 { border-left: 6px solid var(--ink); background: var(--soft); }
+  table.det { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.det th { text-align: left; font-size: 13px; color: var(--mute); font-weight: 700; padding: 8px 12px; border-bottom: 2px solid var(--line); background: var(--soft); }
+  table.det td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.det td.w { width: 9.5em; white-space: nowrap; }
+  table.det td.k { width: 5.5em; white-space: nowrap; font-weight: 700; }
+  table.det tr.bad td.k { color: var(--red); } table.det tr.chk td.k { color: var(--amber); } table.det tr.x td.k { color: var(--ink); } table.det tr.tip td.k { color: var(--mute); font-weight: 400; }
+  table.det tr.first td { border-top: 1px solid #cfccc4; }
+  @media (max-width: 620px) { table.det td.w { white-space: normal; width: 6em; } }
   .unsure { display: block; font-size: 13px; color: #7a4d00; margin-top: 2px; }
   button.big { font-size: 17px; padding: 9px 24px; background: var(--red); border-color: var(--red); }
   .wait { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 16px; margin-top: 26px; }
@@ -134,11 +142,14 @@ function render(name, res) {
     if (!w.length) return '<span class="st good">✓ 沒有發現缺失</span>';
     return `<span class="st ${count(l, 'A') ? 'bad' : count(l, 'X') ? 'x' : 'chk'}">${w.join('、')}</span>`;
   };
-  const li = (i) => {
+  // 明細（老師 12-21 晚）：一張表、三欄——位置｜類別｜哪裡、什麼問題。類別用同樣寬度的文字，不用色塊標籤
+  const SHORT = Object.fromEntries(PARTS.map(([p, nm]) => [p, p === 0 ? '格式與繳交' : nm.replace('　', ' ')]));
+  const row = (i, first) => {
     const eg = EXAMPLES[i.id.replace(/-\d+$/, '')];
     const [t, c] = TAG[i.level];
-    return `<li><span class="tag ${c}">${t}</span>${esc(i.msg)}${eg ? `<div class="eg">${esc(eg)}</div>` : ''}${i.review && i.review.verdict === 'doubt' ? '<span class="unsure">這一項工具比較沒把握，請自己對一下。</span>' : ''}</li>`;
+    return `<tr class="${c}${first ? ' first' : ''}"><td class="w">${first ? esc(SHORT[i.part]) : ''}</td><td class="k">${t}</td><td>${esc(i.msg)}${eg ? `<div class="eg">${esc(eg)}</div>` : ''}${i.review && i.review.verdict === 'doubt' ? '<span class="unsure">這一項工具比較沒把握，請自己對一下。</span>' : ''}</td></tr>`;
   };
+  const detail = PARTS.flatMap(([p]) => byPart(res, p).map((i, k) => row(i, k === 0))).join('');
   const all = PARTS.flatMap(([p]) => byPart(res, p).filter((i) => i.level !== 'N'));   // 要填進自檢清單的項目，照部分排
   const few = res.found.filter((k) => /^[1-7]$/.test(k)).length;
   const full = !AI_ON || res.ai === 'done';
@@ -156,7 +167,7 @@ function render(name, res) {
       <p class="legend"><b>缺失</b>：檔案裡查得到，照規範會扣分。　<b>請確認</b>：工具只看到線索，可能看錯，請自己判斷。　<b>讀不到</b>：標題、小標題或表格被改掉，工具找不到那一塊——不是判你沒交；改回模板的樣子，再檢查一次。</p>
     </section>
     ${all.length ? '' : '<div class="warn">工具沒有列出任何項目。自檢清單第一列請寫「工具沒有列出任何項目」，一樣要上傳。</div>'}
-    ${PARTS.filter(([p]) => byPart(res, p).length).map(([p, nm]) => `<section class="P"><h2>${nm}<span class="n">${words(byPart(res, p)).join('、')}</span></h2><ul class="items">${byPart(res, p).map(li).join('')}</ul></section>`).join('')}
+    ${detail ? `<section class="P"><h2>每一項的內容<span class="n">照報告的順序排</span></h2><table class="det"><thead><tr><th>位置</th><th>類別</th><th>哪裡、什麼問題</th></tr></thead><tbody>${detail}</tbody></table></section>` : ''}
     ${res.items.some((i) => i.level === 'N') ? '<p class="note">「提醒」是規範有寫、但不在扣分表裡的事，不用填進自檢清單。</p>' : ''}
     <section class="C"><h2>工具沒有檢查的<span class="n">請自己檢查；老師批改時會看</span></h2><ul class="items">${BLIND.filter(([, keep]) => !full || keep).map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
   const retry = $('#retry');
