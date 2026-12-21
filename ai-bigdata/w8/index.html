@@ -60,6 +60,16 @@
     <input type="file" id="file" accept=".docx" hidden>
   </div>
   <p class="note">工具只對照規則，不給分數、不評內容好壞。它也會看錯——不同意的項目，在自檢清單寫「不改」和理由就可以。</p>
+  <div class="limits" id="scope">
+    <b>這個工具查什麼、不查什麼</b>
+    <ul>
+      <li><b style="display:inline">查</b>：規範要交的東西在不在、格式對不對、各部分前後對不對得上（例如比較表寫「AI 有、我沒有」的那一點，在你貼的 AI 大綱裡找不找得到）。</li>
+      <li id="scope-ai"><b style="display:inline">查</b>（AI 讀文字的意思）：要點是不是只有關鍵字、理由是不是空泛、類別有沒有標錯、心得有沒有回答到題目。</li>
+      <li><b style="display:inline">不查</b>：<b style="display:inline">圖的內容</b>。工具只數有幾張圖、有沒有附 prompt；圖和 prompt 對不對得上、符不符合題目，老師批改時會看。</li>
+      <li><b style="display:inline">不查</b>：對話連結打不打得開、內容寫得好不好、是不是你自己寫的、查核是不是真的去查了。這些也是老師批改時看。</li>
+    </ul>
+    所以工具沒有列出來的，不代表沒有問題。
+  </div>
   <div class="limits" id="limits" hidden></div>
 
   <div id="out"></div>
@@ -87,7 +97,7 @@ const EXAMPLES = {
 const BLIND = [
   ['第 1 部分是不是你自己寫的', true],
   ['要點、理由、心得寫得夠長，但有沒有內容', false],
-  ['三張圖符不符合題目', true],
+  ['三張圖的內容：圖和它的 prompt 對不對得上、符不符合題目（工具只數有幾張圖、有沒有附 prompt）', true],
   ['對話連結打不打得開、裡面是不是這份報告的對話（請自己用無痕視窗開開看）', true],
   ['第 5 部分貼的是不是 AI 的原文', true],
   ['修訂的類別標得對不對；AI 加的料你有沒有全部找出來', false],
@@ -117,7 +127,7 @@ function render(name, res, stay) {
     ${X.length + A.length + B.length ? '' : '<div class="warn">工具沒有列出任何項目。自檢清單第一列請寫「工具沒有列出任何項目」，一樣要上傳。</div>'}
     ${N.length ? sec('N', '提醒', '規範有寫、但不在扣分表裡。不用填進自檢清單。', N) : ''}
     ${aiBox(res)}
-    <section class="C"><h2>工具看不到的<span class="n">請自己檢查</span></h2><ul class="items">${BLIND.filter(([, keep]) => (res.ai === 'done' ? keep !== false : keep !== null)).map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+    <section class="C"><h2>工具沒有檢查的<span class="n">請自己檢查；老師批改時會看</span></h2><ul class="items">${BLIND.filter(([, keep]) => (res.ai === 'done' ? keep !== false : keep !== null)).map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
   const go = $('#aigo');
   if (go) go.onclick = () => runAI(name, res);
   $('#again').onclick = () => $('#file').click();
@@ -217,6 +227,7 @@ file.onchange = () => { run(file.files[0]); file.value = ''; };
 drop.addEventListener('drop', (e) => run(e.dataTransfer.files[0]));
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
+if (!AI_ON) $('#scope-ai').hidden = true;
 if (AI_ON) $('#privacy').textContent = '只收 .docx。檔案本身不會上傳。檢查時會把報告的文字（不含第一頁的姓名學號、不含圖片）送給 Anthropic 的 AI（Claude）讀，用來判斷要讀懂意思才看得出來的項目。';
 if (AI_ON) aiInfo().then((v) => { info = v; showLimits(); });
 window.__run = run; // 測試用
