@@ -33,13 +33,20 @@
   .limits { font-size: 14px; background: var(--soft); border-radius: 10px; padding: 10px 14px; margin: 12px 0 0; }
   .limits b { display: block; margin-bottom: 2px; }
   .limits ul { margin: 0; padding-left: 1.2em; } .limits li { margin: 2px 0; }
-  .tag.ai { background:#ece8ff; color:#4b3ea8; }
-  .aibox { background: var(--card); border: 1px solid #c9c2ee; border-radius: 12px; margin-top: 16px; padding: 14px 16px; }
-  .rv { font-size: 13px; border-radius: 6px; padding: 6px 10px; margin-top: 6px; }
-  .rv.doubt { background: #fff8e6; border: 1px solid #ecd28a; } .rv.agree { background: #ece8ff; color: #4b3ea8; }
-  .aibox p { margin: 0 0 10px; font-size: 14px; color: var(--mute); }
-  .aibox .state { font-size: 14px; margin: 8px 0 0; }
-  .tag { display:inline-block; font-size: 12px; background: var(--soft); border-radius: 4px; padding: 0 6px; margin-right: 6px; color: var(--mute); white-space: nowrap; }
+  table.sum { width: 100%; border-collapse: collapse; }
+  table.sum td { padding: 9px 16px; border-bottom: 1px solid var(--soft); vertical-align: top; }
+  table.sum td:first-child { width: 44%; font-weight: 700; }
+  .st.good { color: #1b6b3a; } .st.bad { color: var(--red); font-weight: 700; } .st.chk { color: var(--amber); font-weight: 700; } .st.x { color: var(--ink); font-weight: 700; }
+  .legend { font-size: 13px; color: var(--mute); margin: 0; padding: 10px 16px 12px; }
+  .legend b { color: var(--ink); }
+  .tag.bad { background: #fde8eb; color: #8c0a1f; } .tag.chk { background: #fff1d6; color: #7a4d00; } .tag.x { background: var(--ink); color: #fff; } .tag.tip { background: #e6eef8; color: var(--blue); }
+  .sum > h2 { border-left: 6px solid var(--ink); background: var(--soft); }
+  .unsure { display: block; font-size: 13px; color: #7a4d00; margin-top: 2px; }
+  button.big { font-size: 17px; padding: 9px 24px; background: var(--red); border-color: var(--red); }
+  .wait { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 16px; margin-top: 26px; }
+  .spin { width: 26px; height: 26px; border: 3px solid var(--line); border-top-color: var(--red); border-radius: 50%; animation: sp 1s linear infinite; flex: none; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .tag { display:inline-block; font-size: 12px; font-weight: 700; background: var(--soft); border-radius: 4px; padding: 0 7px; margin-right: 8px; color: var(--mute); white-space: nowrap; }
   .rule { display:block; font-size: 13px; color: var(--mute); margin-top: 2px; }
   .eg { font-size: 13px; background: var(--soft); border-radius: 6px; padding: 6px 10px; margin-top: 6px; }
   .ok { padding: 14px 16px; color: #1b6b3a; }
@@ -56,6 +63,7 @@
 
   <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇 Word 檔">
     <b>把 Word 檔拖到這裡，或點一下選檔案</b>
+    <small>選好之後，按「開始檢查」。</small>
     <small id="privacy">只收 .docx。檔案只在你這台電腦上檢查，不會上傳到任何地方。</small>
     <input type="file" id="file" accept=".docx" hidden>
   </div>
@@ -64,7 +72,7 @@
     <b>這個工具查什麼、不查什麼</b>
     <ul>
       <li><b style="display:inline">查</b>：規範要交的東西在不在、格式對不對、各部分前後對不對得上（例如比較表寫「AI 有、我沒有」的那一點，在你貼的 AI 大綱裡找不找得到）。</li>
-      <li id="scope-ai"><b style="display:inline">查</b>（AI 讀文字的意思）：要點是不是只有關鍵字、理由是不是空泛、類別有沒有標錯、心得有沒有回答到題目。</li>
+      <li id="scope-ai"><b style="display:inline">查</b>：文字有沒有寫到重點——要點是不是只有關鍵字、理由是不是空泛、類別有沒有標錯、心得有沒有回答到題目。</li>
       <li><b style="display:inline">不查</b>：<b style="display:inline">圖的內容</b>。工具只數有幾張圖、有沒有附 prompt；圖和 prompt 對不對得上、符不符合題目，老師批改時會看。</li>
       <li><b style="display:inline">不查</b>：對話連結打不打得開、內容寫得好不好、是不是你自己寫的、查核是不是真的去查了。這些也是老師批改時看。</li>
     </ul>
@@ -74,7 +82,7 @@
 
   <div id="out"></div>
 
-  <footer>修改時不要按「全部接受」修訂——第 6 部分的追蹤修訂要留著。改完可以再丟一次。</footer>
+  <footer>修改時不要按「全部接受」修訂——第 6 部分的追蹤修訂要留著。改完可以再檢查一次。</footer>
 </main>
 
 <script type="module">
@@ -93,7 +101,7 @@ const EXAMPLES = {
   'p3-leak': '這一步是讓 AI 獨立想一份，才比得出差別。prompt 裡有你的大綱，它就會照你的寫。',
   'p3-long': '這一步是讓 AI 獨立想一份，才比得出差別。prompt 裡有你的大綱，它就會照你的寫。',
 };
-// [說明, AI 判讀跑過之後這一條還要不要列]
+// 工具沒有檢查的事。[說明, 完整的檢查都跑過之後這一條還要不要列]
 const BLIND = [
   ['第 1 部分是不是你自己寫的', true],
   ['要點、理由、心得寫得夠長，但有沒有內容', false],
@@ -102,44 +110,63 @@ const BLIND = [
   ['第 5 部分貼的是不是 AI 的原文', true],
   ['修訂的類別標得對不對；AI 加的料你有沒有全部找出來', false],
   ['查核紀錄的來源你是不是真的去查了', true],
-  ['AI 判讀沒有列出來的地方，不代表沒問題——它只看幾種情況，而且會看漏', null],
 ];
 
-let last = null;
+// 報告的樣子（老師 2026-12-21 晚定，三件事）：
+//   1. 選了檔不會自己開始，要按「開始檢查」；
+//   2. 全部檢查完才一次顯示，不分批出來；
+//   3. 照「部分」排：先一張總表（每一部分是沒有發現缺失、有缺失、還是讀不到），再列有項目的部分。
+//      學生不用知道哪一項是哪一種檢查查出來的，所以畫面上不分、也不標。
+const PARTS = [[0, '格式與繳交'], [1, '第 1 部分　內容大綱'], [2, '第 2 部分　AI 生圖'], [3, '第 3 部分　AI 生大綱'], [4, '第 4 部分　大綱比較'], [5, '第 5 部分　AI 潤飾成文章'], [6, '第 6 部分　修訂與查核'], [7, '第 7 部分　心得與揭露表']];
+const TAG = { X: ['讀不到', 'x'], A: ['缺失', 'bad'], B: ['請確認', 'chk'], N: ['提醒', 'tip'] };
+const ORDER = { X: 0, A: 1, B: 2, N: 3 };
+const byPart = (res, p) => res.items.filter((i) => i.part === p).sort((a, b) => ORDER[a.level] - ORDER[b.level]);
+const count = (list, lv) => list.filter((i) => i.level === lv).length;
+const words = (list) => [count(list, 'A') && `缺失 ${count(list, 'A')} 項`, count(list, 'B') && `請確認 ${count(list, 'B')} 項`, count(list, 'X') && `讀不到 ${count(list, 'X')} 處`].filter(Boolean);
 
-function render(name, res, stay) {
-  const by = (lv) => res.items.filter((i) => i.level === lv);
+let last = null, picked = null, seq = 0, info = null;
+
+function render(name, res) {
+  const lost = (p) => p >= 1 && !res.found.includes(String(p));
+  const status = (p) => {
+    if (lost(p)) return '<span class="st x">讀不到——標題被改掉或刪掉了</span>';
+    const l = byPart(res, p), w = words(l);
+    if (!w.length) return '<span class="st good">✓ 沒有發現缺失</span>';
+    return `<span class="st ${count(l, 'A') ? 'bad' : count(l, 'X') ? 'x' : 'chk'}">${w.join('、')}</span>`;
+  };
   const li = (i) => {
     const eg = EXAMPLES[i.id.replace(/-\d+$/, '')];
-    return `<li><span class="tag">${PART(i.part)}</span>${i.ai ? '<span class="tag ai">AI 判讀</span>' : ''}${esc(i.msg)}<span class="rule">對應：${esc(i.rule)}</span>${eg ? `<div class="eg">${esc(eg)}</div>` : ''}${i.review ? `<div class="rv ${i.review.verdict}"><b>AI 複查：${i.review.verdict === 'doubt' ? '這一項可能是誤報' : '看法相同'}</b>　${esc(i.review.why)}</div>` : ''}</li>`;
+    const [t, c] = TAG[i.level];
+    return `<li><span class="tag ${c}">${t}</span>${esc(i.msg)}${eg ? `<div class="eg">${esc(eg)}</div>` : ''}${i.review && i.review.verdict === 'doubt' ? '<span class="unsure">這一項工具比較沒把握，請自己對一下。</span>' : ''}</li>`;
   };
-  const X = by('X'), A = by('A'), B = by('B'), N = by('N');
-  const sec = (cls, title, lead, list) => `<section class="${cls}"><h2>${title}<span class="n">${list.length} 項</span></h2>${lead ? `<p class="lead">${lead}</p>` : ''}${list.length ? `<ul class="items">${list.map(li).join('')}</ul>` : '<div class="ok">這一區沒有項目。</div>'}</section>`;
+  const all = PARTS.flatMap(([p]) => byPart(res, p).filter((i) => i.level !== 'N'));   // 要填進自檢清單的項目，照部分排
   const few = res.found.filter((k) => /^[1-7]$/.test(k)).length;
+  const full = !AI_ON || res.ai === 'done';
+  const partial = full ? '' : res.ai === 'ended'
+    ? `<div class="warn">「文字有沒有寫到重點」那一類的檢查已經在 ${zhDate(info && info.until)} 結束，下面的結果不含那一類。</div>`
+    : `<div class="warn"><b>這一次有一部分的檢查沒有做到</b>（「文字有沒有寫到重點」那一類）：${esc(res.aiMsg || '')}。下面的結果不含那一類。<br><button id="retry" style="margin-top:8px">再檢查一次</button></div>`;
   $('#out').innerHTML = `
     <div class="bar"><span class="file">${esc(name)}</span>
-      <button id="copy" ${X.length + A.length + B.length ? '' : 'disabled style="opacity:.4"'}>複製清單（貼在自檢清單表格的正下方）</button>
+      <button id="copy" ${all.length ? '' : 'disabled style="opacity:.4"'}>複製清單（貼在自檢清單表格的正下方）</button>
       <button class="ghost" id="again">換一個檔</button><span id="copied" class="note" style="margin:0"></span></div>
     ${few < 4 ? `<div class="warn">這份檔只找到 ${few} 個部分的標題。如果你不是用《期末報告模板_2026.docx》寫的，或把「第 1 部分：內容大綱」這類標題改掉了，工具會讀不到內容，下面的結果不準。</div>` : ''}
-    ${X.length ? sec('X', '先處理：工具讀不到的地方', '工具靠模板原本的標題、欄位名稱和表格找東西。下面這幾個地方找不到，所以讀不到內容——這不是判你沒交。把它改回模板的樣子，再丟一次。', X) : ''}
-    ${sec('A', '一、查得出來的', '工具在檔案裡數得到、找得到的事實。', A)}
-    ${sec('B', '二、請你自己確認的', '工具只看得到線索，判斷要你自己做。', B)}
-    ${X.length + A.length + B.length ? '' : '<div class="warn">工具沒有列出任何項目。自檢清單第一列請寫「工具沒有列出任何項目」，一樣要上傳。</div>'}
-    ${N.length ? sec('N', '提醒', '規範有寫、但不在扣分表裡。不用填進自檢清單。', N) : ''}
-    ${aiBox(res)}
-    <section class="C"><h2>工具沒有檢查的<span class="n">請自己檢查；老師批改時會看</span></h2><ul class="items">${BLIND.filter(([, keep]) => (res.ai === 'done' ? keep !== false : keep !== null)).map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
-  const go = $('#aigo');
-  if (go) go.onclick = () => runAI(name, res);
+    ${partial}
+    <section class="sum"><h2>檢查結果<span class="n">${words(all).join('、') || '沒有發現缺失'}</span></h2>
+      <table class="sum">${PARTS.map(([p, nm]) => `<tr><td>${nm}</td><td>${status(p)}</td></tr>`).join('')}</table>
+      <p class="legend"><b>缺失</b>：檔案裡查得到，照規範會扣分。　<b>請確認</b>：工具只看到線索，可能看錯，請自己判斷。　<b>讀不到</b>：標題、小標題或表格被改掉，工具找不到那一塊——不是判你沒交；改回模板的樣子，再檢查一次。</p>
+    </section>
+    ${all.length ? '' : '<div class="warn">工具沒有列出任何項目。自檢清單第一列請寫「工具沒有列出任何項目」，一樣要上傳。</div>'}
+    ${PARTS.filter(([p]) => byPart(res, p).length).map(([p, nm]) => `<section class="P"><h2>${nm}<span class="n">${words(byPart(res, p)).join('、')}</span></h2><ul class="items">${byPart(res, p).map(li).join('')}</ul></section>`).join('')}
+    ${res.items.some((i) => i.level === 'N') ? '<p class="note">「提醒」是規範有寫、但不在扣分表裡的事，不用填進自檢清單。</p>' : ''}
+    <section class="C"><h2>工具沒有檢查的<span class="n">請自己檢查；老師批改時會看</span></h2><ul class="items">${BLIND.filter(([, keep]) => !full || keep).map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+  const retry = $('#retry');
+  if (retry) retry.onclick = () => runAll(picked);
   $('#again').onclick = () => $('#file').click();
-  $('#copy').onclick = () => copyList([...X, ...A, ...B]);
-  if (!stay) window.scrollTo({ top: $('#out').offsetTop - 10, behavior: 'smooth' });
+  $('#copy').onclick = () => copyList(all);
+  window.scrollTo({ top: $('#out').offsetTop - 10, behavior: 'smooth' });
 }
 
-// AI 那一層：丟檔就自動跑（老師 2026-11-20：學生只知道這是老師的檢查工具，不會去分哪一層）。
-// 規則層的結果先出來，AI 的項目和它對線索的複查十幾秒後補進同一張清單。
-// 失敗或超過次數時要講明「這次沒有 AI 檢查」，不能安靜地只給一半。
 // 使用限制（顯示在第一頁）。info＝{ perHour, until, ended }
-let info = null;
 const zhDate = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${+m[1]} 年 ${+m[2]} 月 ${+m[3]} 日` : ''; };
 function showLimits() {
   if (!AI_ON || !info) return;
@@ -147,44 +174,34 @@ function showLimits() {
   $('#limits').hidden = false;
   $('#limits').innerHTML = `<b>使用限制</b><ul>
     ${info.ended
-      ? `<li>要讀懂意思才看得出來的那一層檢查（AI）已經在 ${until} 結束。現在丟檔只做規則檢查。</li>`
-      : `<li>同一台電腦的同一個瀏覽器，每小時最多檢查 ${info.perHour} 次，每丟一次檔算一次。超過之後，那一小時內只做規則檢查，要讀懂意思的那一層（AI）不會跑。</li>
-         ${until ? `<li>AI 那一層開放到 ${until}。之後只剩規則檢查。</li>` : ''}`}
+      ? `<li>「文字有沒有寫到重點」那一類的檢查已經在 ${until} 結束。現在只做其餘的檢查。</li>`
+      : `<li>同一台電腦的同一個瀏覽器，每小時最多檢查 ${info.perHour} 次，按一次「開始檢查」算一次。超過之後，那一小時內只做得到一部分的檢查，結果上面會寫。</li>
+         ${until ? `<li>完整的檢查開放到 ${until}；之後只做一部分。</li>` : ''}`}
   </ul>`;
 }
-// AI 讀文字就能判斷的線索才送去複查；空行、連結、數量這些它看不到，送了也只是亂猜
-// 12-20 加四項：24 份真實檔的實測裡，AI 複查對這幾項有幫助（一格放了兩篇文章、大綱其實貼在完成條件裡…）
+// 讀文字就能判斷的線索才送去複查；空行、連結、數量這些看不到，送了也只是亂猜
+// 12-20 加四項：24 份真實檔的實測裡，複查對這幾項有幫助（一格放了兩篇文章、大綱其實貼在完成條件裡…）
 const REVIEWABLE = ['p1-keyword', 'p1-bullets', 'p3-leak', 'p4-why', 'p4-ghost', 'p5-size', 'p5-nooutline', 'p6-check-ghost', 'p7-dup'];
+const AI_WAIT = 90_000;     // 最多等這麼久（實測 7–26 秒）；超過就先給已經有的結果，並講明少了哪一類
 
-function aiBox(res) {
-  if (!AI_ON) return '';
-  if (res.ai === 'ended') return `<div class="aibox"><b>只做了規則檢查</b><p class="state">要讀懂意思才看得出來的那一層檢查（AI）已經在 ${zhDate(info && info.until)} 結束，所以上面的清單只有數得出來的部分。</p></div>`;
-  if (res.ai === 'running') return '<div class="aibox"><b>還在檢查中…</b><p class="state">上面是先數出來的部分。要讀懂意思才看得出來的部分還在跑，通常十幾秒，最久可能要一分鐘。請不要關掉這一頁，清單等一下會更新。</p></div>';
-  if (res.ai === 'done') return `<div class="aibox"><b>檢查完成</b><p class="state">讀意思的那一層另外列了 ${res.items.filter((i) => i.ai).length} 項（標了「AI 判讀」），並複查了 ${res.items.filter((i) => i.review).length} 項線索。AI 每次讀的結果可能不完全一樣，也會看錯——不同意的項目，在自檢清單寫「不改」和理由就可以。</p></div>`;
-  return `<div class="aibox" style="border-color:#f0b4bc"><b>這次只做了一半的檢查</b><p class="state" style="color:#8c0a1f">讀意思的那一層這次沒有跑成功：${esc(res.aiMsg || '')}。上面的清單只有數得出來的部分。</p><button id="aigo">再試一次</button></div>`;
-}
-async function runAI(name, res) {
-  res.items = res.items.filter((i) => !i.ai);
-  res.items.forEach((i) => { delete i.review; });
-  if (info && info.ended) { res.ai = 'ended'; render(name, res, true); return; }
-  res.ai = 'running'; res.aiMsg = '';
-  render(name, res, true);
+// 讀意思的那一層：把結果併進同一份 res。沒做到（次數用完、連不上、等太久、已截止）要記在 res.ai，畫面會講明，不能安靜地只給一半。
+async function addAI(res) {
+  if (info && info.ended) { res.ai = 'ended'; return; }
   const clues = res.items.filter((i) => i.level === 'B' && REVIEWABLE.some((p) => i.id.startsWith(p))).map((i) => ({ id: i.id, part: i.part, msg: i.msg }));
-  const out = await aiCheck(res.facts, clues);
-  if (last !== res) return;                       // 中途換了別的檔
+  const out = await Promise.race([aiCheck(res.facts, clues), new Promise((r) => setTimeout(() => r({ ok: false, msg: `等了 ${AI_WAIT / 1000} 秒還沒有回應` }), AI_WAIT))]);
   if (out.ok) {
     res.items.forEach((i) => { if (out.reviews[i.id]) i.review = out.reviews[i.id]; });
-    // AI 列的和規則層已經列的是同一件事，就不重複列（12-20 從真網址丟真實檔：「加料沒寫理由」「整篇貼上沒有改」各被列了兩次）
+    // 兩層列的是同一件事，就不重複列（12-20 從真網址丟真實檔：「加料沒寫理由」「整篇貼上沒有改」各被列了兩次）
     const SAME = { extra_no_reason: ['p6-extra'], revision_cosmetic: ['p6-track', 'p6-trivial', 'p6-bulk'] };
     const listed = (p) => res.items.some((i) => !i.ai && i.id.startsWith(p));
-    res.items.push(...out.items.filter((a) => !(SAME[a.id.replace(/^ai-/, '').replace(/-\d+$/, '')] || []).some(listed))); res.ai = 'done';
+    res.items.push(...out.items.filter((a) => !(SAME[a.id.replace(/^ai-/, '').replace(/-\d+$/, '')] || []).some(listed)));
+    res.ai = 'done';
   } else if (out.ended) { res.ai = 'ended'; if (info) info.ended = true; showLimits(); }
   else { res.ai = 'failed'; res.aiMsg = out.msg; }
-  render(name, res, true);
 }
 
 async function copyList(list) {
-  const rows = list.map((i) => `${PART(i.part)}：${i.msg}${i.review && i.review.verdict === 'doubt' ? `（AI 複查：可能是誤報——${i.review.why}）` : ''}`);
+  const rows = list.map((i) => `${PART(i.part)}：${i.msg}${i.review && i.review.verdict === 'doubt' ? '（工具對這一項比較沒把握）' : ''}`);
   // 貼進 Word 的做法（2026-12-21 用 Mac 版 Word、《期末報告模板》的複本實測三種）：
   //   · 游標點在表格的格子裡再貼 → Word 會把整張清單塞進那一格（表格裡再包一張表格），不能一項一列填。不管給不給欄寬都一樣。
   //   · 游標點在表格「正下方那一行空白」再貼 → 清單接在表格後面，一項一列，三欄和模板對齊。← 要學生這樣貼
@@ -200,37 +217,55 @@ async function copyList(list) {
   $('#copied').textContent = `已複製 ${rows.length} 項。在 Word 裡，把游標點在「第 8 週自檢清單」表格正下方那一行空白，再貼上——不要點在表格的格子裡（點在格子裡，整張清單會擠進同一格）`;
 }
 
-async function run(f) {
+// 選了檔：只顯示檔名和「開始檢查」，不會自己開始
+function pick(f) {
   if (!f) return;
-  $('#out').innerHTML = '<p class="note">檢查中…</p>';
+  seq++;                                      // 正在跑的那一次作廢
+  picked = f;
   if (!/\.docx$/i.test(f.name)) {
     $('#out').innerHTML = `<div class="err"><b>「${esc(f.name)}」不是 Word 檔（.docx）。</b><br>規範要求交 Word 檔；交 PDF 或其他格式，「格式與繳交」會扣分，工具也沒辦法檢查。${/\.doc$/i.test(f.name) ? '<br>舊版 .doc 請在 Word 裡另存成 .docx。' : ''}</div>`;
     return;
   }
+  $('#out').innerHTML = `<div class="bar"><span class="file">已選擇：${esc(f.name)}</span><button class="big" id="go">開始檢查</button><button class="ghost" id="again">換一個檔</button></div>
+    <p class="note">還沒有開始檢查。按「開始檢查」之後，大約等 10 到 30 秒，結果會一次顯示。</p>`;
+  $('#go').onclick = () => runAll(f);
+  $('#again').onclick = () => $('#file').click();
+  window.scrollTo({ top: $('#out').offsetTop - 10, behavior: 'smooth' });
+}
+
+// 按了「開始檢查」：全部檢查做完，才把結果一次畫出來
+async function runAll(f) {
+  if (!f) return;
+  const me = ++seq;
+  $('#out').innerHTML = '<div class="wait"><div class="spin"></div><div><b>檢查中…</b><br>大約 10 到 30 秒，最久一分半。請不要關掉這一頁；全部檢查完，結果會一次顯示。</div></div>';
+  let res;
   try {
-    const doc = await readDocx(await f.arrayBuffer());
-    last = check(doc, f.name);
-    render(f.name, last);
-    if (AI_ON) runAI(f.name, last);
+    res = check(await readDocx(await f.arrayBuffer()), f.name);
   } catch (e) {
     console.error(e);
+    if (me !== seq) return;
     $('#out').innerHTML = `<div class="err"><b>這個檔案打不開。</b><br>${e.message === 'NOT_ZIP' || e.message === 'NOT_DOCX' ? '它的副檔名是 .docx，但內容不是 Word 檔。請用 Word 打開後「另存新檔」成 .docx 再試一次。' : '工具讀這份檔時出錯了。請把這個情況告訴老師：' + esc(e.message)}</div>`;
+    return;
   }
+  if (AI_ON) await addAI(res);
+  if (me !== seq) return;                     // 中途換了別的檔
+  last = res;
+  render(f.name, res);
 }
 
 const drop = $('#drop'), file = $('#file');
 drop.onclick = () => file.click();
 drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } };
-file.onchange = () => { run(file.files[0]); file.value = ''; };
+file.onchange = () => { pick(file.files[0]); file.value = ''; };
 ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', (e) => run(e.dataTransfer.files[0]));
+drop.addEventListener('drop', (e) => pick(e.dataTransfer.files[0]));
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
 if (!AI_ON) $('#scope-ai').hidden = true;
-if (AI_ON) $('#privacy').textContent = '只收 .docx。檔案本身不會上傳。檢查時會把報告的文字（不含第一頁的姓名學號、不含圖片）送給 Anthropic 的 AI（Claude）讀，用來判斷要讀懂意思才看得出來的項目。';
+if (AI_ON) $('#privacy').textContent = '只收 .docx。檔案本身不會上傳。按「開始檢查」之後，報告的文字（不含第一頁的姓名學號、不含圖片）會送給 Anthropic 的 AI（Claude）讀，用來檢查文字有沒有寫到重點。';
 if (AI_ON) aiInfo().then((v) => { info = v; showLimits(); });
-window.__run = run; // 測試用
+window.__pick = pick; window.__run = runAll; // 測試用
 </script>
 </body>
 </html>
